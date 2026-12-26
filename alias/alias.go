@@ -1,8 +1,7 @@
-// Package alias provides unprefixed type aliases for sort command flags.
-// This allows users to import and use shorter names:
+// Package alias provides unprefixed names for sort command flags.
 //
-//	import "github.com/gloo-foo/cmd-sort/alias"
-//	sort.Sort(alias.Reverse, alias.Numeric)
+//	import sort "github.com/gloo-foo/cmd-sort/alias"
+//	sort.Sort(sort.Reverse, sort.Numeric)
 package alias
 
 import (
@@ -11,47 +10,41 @@ import (
 	command "github.com/gloo-foo/cmd-sort"
 )
 
-// Sort returns a Command that sorts input lines, GNU sort style. It forwards
-// to command.Sort.
-func Sort(opts ...any) gloo.Command[[]byte, []byte] {
-	return command.Sort(opts...)
-}
+// Option is one setting of [Sort].
+type Option = command.Option
 
-// -k flag: field to sort on
+// Sort sorts lines; see the command package for the flag set.
+func Sort(options ...Option) gloo.Command[[]byte, []byte] { return command.Sort(options...) }
+
+// Field is the first field of the key (-k flag).
 type Field = command.SortField
 
-// -t flag: field delimiter
+// FieldEnd is the last field of the key (-k flag, after the comma).
+type FieldEnd = command.SortFieldEnd
+
+// Delimiter is the text between two fields (-t flag).
 type Delimiter = command.SortDelimiter
 
-// common delimiters
+// The orders. The last one counts.
 const (
-	DelimiterColon     = command.SortDelimiterColon
-	DelimiterComma     = command.SortDelimiterComma
-	DelimiterDash      = command.SortDelimiterDash
-	DelimiterDot       = command.SortDelimiterDot
-	DelimiterHash      = command.SortDelimiterHash
-	DelimiterSemicolon = command.SortDelimiterSemicolon
-	DelimiterSlash     = command.SortDelimiterSlash
-	DelimiterSpace     = command.SortDelimiterSpace
-	DelimiterTab       = command.SortDelimiterTab
+	Lexical      = command.SortLexical      // compare bytes (default)
+	Numeric      = command.SortNumeric      // -n flag: compare numbers
+	HumanNumeric = command.SortHumanNumeric // -h flag: compare sizes such as 2K
+	MonthSort    = command.SortMonthSort    // -M flag: compare names of months
+	VersionSort  = command.SortVersionSort  // -V flag: compare versions
+	Random       = command.SortRandom       // -R flag: random order of the keys
 )
 
-// -r flag: reverse sort
+// -r flag: reverse the order
 const Reverse = command.SortReverse
 
 // default: normal order
 const NoReverse = command.SortNoReverse
 
-// -n flag: numeric sort
-const Numeric = command.SortNumeric
-
-// default: lexicographic sort
-const NoNumeric = command.SortNoNumeric
-
-// -u flag: unique lines only
+// -u flag: one line for each key
 const Unique = command.SortUnique
 
-// default: allow duplicates
+// default: output each line
 const NoUnique = command.SortNoUnique
 
 // -f flag: ignore case
@@ -60,38 +53,14 @@ const IgnoreCase = command.SortIgnoreCase
 // default: case sensitive
 const CaseSensitive = command.SortCaseSensitive
 
-// -R flag: random sort
-const Random = command.SortRandom
-
-// default: deterministic
-const NoRandom = command.SortNoRandom
-
 // -b flag: ignore leading blanks
 const IgnoreLeadingBlanks = command.SortIgnoreLeadingBlanks
 
-// default: consider blanks
+// default: compare blanks
 const NoIgnoreLeadingBlanks = command.SortNoIgnoreLeadingBlanks
 
-// -V flag: version sort
-const VersionSort = command.SortVersionSort
-
-// default: no version sort
-const NoVersionSort = command.SortNoVersionSort
-
-// -h flag: human-numeric sort
-const HumanNumeric = command.SortHumanNumeric
-
-// default: no human-numeric
-const NoHumanNumeric = command.SortNoHumanNumeric
-
-// -M flag: month sort
-const MonthSort = command.SortMonthSort
-
-// default: no month sort
-const NoMonthSort = command.SortNoMonthSort
-
-// -s flag: stable sort
+// -s flag: keep the input order of equal keys
 const StableSort = command.SortStableSort
 
-// default: unstable sort
+// default: compare whole lines if keys are equal
 const NoStableSort = command.SortNoStableSort

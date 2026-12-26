@@ -1,42 +1,66 @@
 package command
 
-import "bytes"
+import (
+	"bytes"
+	"slices"
+)
 
-// keyFunc returns a transform that extracts the comparison key from a line,
-// applying -k field selection, -b leading-blank trimming, and -f case folding
-// in GNU sort order.
-func keyFunc(f flags) func(line []byte) []byte {
-	return func(line []byte) []byte {
-		return fold(trimBlanks(field(line, f), f), f)
+// blanks are the bytes between two fields without a SortDelimiter.
+const blanks = " \t"
+
+// key returns the part of line that is compared.
+func (s Settings) key(line []byte) []byte {
+	key := s.fields(line)
+	if s.isTrimmed {
+		key = bytes.TrimLeft(key, blanks)
 	}
+	if s.isIgnoreCase {
+		key = upper(key)
+	}
+	return key
 }
 
-// field returns the -k field of line, or the whole line when -k is unset or
-// out of range.
-func field(line []byte, f flags) []byte {
-	if f.field <= 0 {
-		return line
+// fields returns the text of line from the first through the last field of the
+// key.
+func (s Settings) fields(line []byte) []byte {
+	if int(s.fieldEnd) < int(s.field) {
+		return nil
 	}
-	fields := bytes.Split(line, f.delimiter)
-	idx := int(f.field) - 1
-	if idx >= len(fields) {
-		return line
+	for n := SortField(1); n < s.field && len(line) > 0; n++ {
+		_, line = s.cut(line)
 	}
-	return fields[idx]
+	rest := line
+	for n := int(s.field); len(rest) > 0; n++ {
+		field, after := s.cut(rest)
+		if n == int(s.fieldEnd) {
+			return line[:len(line)-len(rest)+len(field)]
+		}
+		rest = after
+	}
+	return line
 }
 
-// trimBlanks removes leading spaces and tabs when -b is set.
-func trimBlanks(key []byte, f flags) []byte {
-	if !bool(f.ignoreLeadingBlanksEnabled) {
-		return key
+// cut returns the first field of text, and the text after it.
+func (s Settings) cut(text []byte) (field, rest []byte) {
+	if s.delimiter != "" {
+		field, rest, _ = bytes.Cut(text, []byte(s.delimiter))
+		return field, rest
 	}
-	return bytes.TrimLeft(key, " \t")
+	start := len(text) - len(bytes.TrimLeft(text, blanks))
+	size := bytes.IndexAny(text[start:], blanks)
+	if size < 0 {
+		return text, nil
+	}
+	return text[:start+size], text[start+size:]
 }
 
-// fold lowercases the key when -f is set.
-func fold(key []byte, f flags) []byte {
-	if !bool(f.ignoreCaseEnabled) {
-		return key
+// upper returns a copy of text with the letters a to z as A to Z.
+func upper(text []byte) []byte {
+	text = slices.Clone(text)
+	for i, c := range text {
+		if 'a' <= c && c <= 'z' {
+			text[i] = c - 'a' + 'A'
+		}
 	}
-	return bytes.ToLower(key)
+	return text
 }

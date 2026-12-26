@@ -16,9 +16,9 @@ import (
 // behavior can prove the wiring. Each test exercises one re-export and asserts
 // the GNU sort output it must produce.
 
-func assertSort(t *testing.T, input string, want []string, opts ...any) {
+func assertSort(t *testing.T, input string, want []string, options ...sort.Option) {
 	t.Helper()
-	got, err := testable.TestLines(sort.Sort(opts...), run.Input(input))
+	got, err := testable.TestLines(sort.Sort(options...), run.Input(input))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestAlias_StableSort(t *testing.T) {
 		t,
 		"b:2\na:3\nb:1\na:1\n",
 		[]string{"a:3", "a:1", "b:2", "b:1"},
-		sort.StableSort, sort.Field(1), sort.Delimiter(":"),
+		sort.StableSort, sort.Field(1), sort.FieldEnd(1), sort.Delimiter(":"),
 	)
 }
 
@@ -82,31 +82,13 @@ func TestAlias_FieldWithDelimiter(t *testing.T) {
 	)
 }
 
-// Delimiter constants must each carry their literal separator. Sorting a
-// two-field record on field 2 with each delimiter proves the constant's value.
-func TestAlias_DelimiterConstants(t *testing.T) {
-	cases := []struct {
-		name string
-		sep  sort.Delimiter
-	}{
-		{"colon", sort.DelimiterColon},
-		{"comma", sort.DelimiterComma},
-		{"dash", sort.DelimiterDash},
-		{"dot", sort.DelimiterDot},
-		{"hash", sort.DelimiterHash},
-		{"semicolon", sort.DelimiterSemicolon},
-		{"slash", sort.DelimiterSlash},
-		{"space", sort.DelimiterSpace},
-		{"tab", sort.DelimiterTab},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			s := string(c.sep)
-			input := "x" + s + "3\n" + "y" + s + "1\n" + "z" + s + "2\n"
-			want := []string{"y" + s + "1", "z" + s + "2", "x" + s + "3"}
-			assertSort(t, input, want, sort.Field(2), c.sep)
-		})
-	}
+func TestAlias_FieldEnd(t *testing.T) {
+	// -k 1,1: the second field does not count, so the input order stays.
+	assertSort(t, "a 2\na 1\n", []string{"a 2", "a 1"}, sort.FieldEnd(1), sort.StableSort)
+}
+
+func TestAlias_LexicalReplacesAnOrder(t *testing.T) {
+	assertSort(t, "9\n10\n", []string{"10", "9"}, sort.Numeric, sort.Lexical)
 }
 
 func TestAlias_Random(t *testing.T) {
@@ -129,8 +111,7 @@ func TestAlias_DisabledFlagsMatchDefault(t *testing.T) {
 		t,
 		"10\nB\na\n9\n",
 		[]string{"10", "9", "B", "a"},
-		sort.NoReverse, sort.NoNumeric, sort.NoUnique, sort.CaseSensitive,
-		sort.NoRandom, sort.NoIgnoreLeadingBlanks, sort.NoVersionSort,
-		sort.NoHumanNumeric, sort.NoMonthSort, sort.NoStableSort,
+		sort.NoReverse, sort.NoUnique, sort.CaseSensitive,
+		sort.NoIgnoreLeadingBlanks, sort.NoStableSort,
 	)
 }

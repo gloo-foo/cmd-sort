@@ -1,180 +1,123 @@
 package command
 
-type (
-	SortField     int
-	SortDelimiter string
-)
+import gloo "github.com/gloo-foo/framework"
+
+// Option is one setting of [Sort]. The options are the orders, such as
+// [SortNumeric], and [SortField], [SortFieldEnd], [SortDelimiter],
+// [SortReverse], [SortUnique], [SortIgnoreCase], [SortIgnoreLeadingBlanks] and
+// [SortStableSort].
+type Option = gloo.Option[Settings]
+
+// SortField is the first field of the key (-k N). Default: 1.
+type SortField int
+
+// SortFieldEnd is the last field of the key (-k N,M). Default: the last field of
+// the line.
+type SortFieldEnd int
+
+// SortDelimiter is the text between two fields (-t). Without it, or if it is
+// empty, a field starts with the blanks before it.
+type SortDelimiter string
+
+type sortOrder int
 
 const (
-	SortDelimiterColon     SortDelimiter = ":"
-	SortDelimiterComma     SortDelimiter = ","
-	SortDelimiterDash      SortDelimiter = "-"
-	SortDelimiterDot       SortDelimiter = "."
-	SortDelimiterHash      SortDelimiter = "#"
-	SortDelimiterSemicolon SortDelimiter = ";"
-	SortDelimiterSlash     SortDelimiter = "/"
-	SortDelimiterSpace     SortDelimiter = " "
-	SortDelimiterTab       SortDelimiter = "\t"
+	// SortLexical is the default: compare the bytes of the keys.
+	SortLexical sortOrder = iota
+	// SortNumeric compares the numbers at the start of the keys (-n).
+	SortNumeric
+	// SortHumanNumeric compares sizes such as 2K and 1M (-h).
+	SortHumanNumeric
+	// SortMonthSort compares the names of months (-M).
+	SortMonthSort
+	// SortVersionSort compares the versions in names, such as a-1.10 (-V).
+	SortVersionSort
+	// SortRandom puts the keys in a random order (-R).
+	SortRandom
 )
 
 type sortReverseFlag bool
 
 const (
-	SortReverse   sortReverseFlag = true
+	// SortReverse reverses the order (-r).
+	SortReverse sortReverseFlag = true
+	// SortNoReverse is the default: do not reverse the order.
 	SortNoReverse sortReverseFlag = false
-)
-
-type sortNumericFlag bool
-
-const (
-	SortNumeric   sortNumericFlag = true
-	SortNoNumeric sortNumericFlag = false
 )
 
 type sortUniqueFlag bool
 
 const (
-	SortUnique   sortUniqueFlag = true
+	// SortUnique outputs only the first of the lines with equal keys (-u).
+	SortUnique sortUniqueFlag = true
+	// SortNoUnique is the default: output each line.
 	SortNoUnique sortUniqueFlag = false
 )
 
 type sortIgnoreCaseFlag bool
 
 const (
-	SortIgnoreCase    sortIgnoreCaseFlag = true
+	// SortIgnoreCase compares the letters a to z as A to Z (-f).
+	SortIgnoreCase sortIgnoreCaseFlag = true
+	// SortCaseSensitive is the default: compare the letters as they are.
 	SortCaseSensitive sortIgnoreCaseFlag = false
-)
-
-type sortRandomFlag bool
-
-const (
-	SortRandom   sortRandomFlag = true
-	SortNoRandom sortRandomFlag = false
 )
 
 type sortIgnoreLeadingBlanksFlag bool
 
 const (
-	SortIgnoreLeadingBlanks   sortIgnoreLeadingBlanksFlag = true
+	// SortIgnoreLeadingBlanks drops the blanks at the start of a key (-b).
+	SortIgnoreLeadingBlanks sortIgnoreLeadingBlanksFlag = true
+	// SortNoIgnoreLeadingBlanks is the default: keep the blanks.
 	SortNoIgnoreLeadingBlanks sortIgnoreLeadingBlanksFlag = false
-)
-
-type sortVersionSortFlag bool
-
-const (
-	SortVersionSort   sortVersionSortFlag = true
-	SortNoVersionSort sortVersionSortFlag = false
-)
-
-type sortHumanNumericFlag bool
-
-const (
-	SortHumanNumeric   sortHumanNumericFlag = true
-	SortNoHumanNumeric sortHumanNumericFlag = false
-)
-
-type sortMonthSortFlag bool
-
-const (
-	SortMonthSort   sortMonthSortFlag = true
-	SortNoMonthSort sortMonthSortFlag = false
 )
 
 type sortStableSortFlag bool
 
 const (
-	SortStableSort   sortStableSortFlag = true
+	// SortStableSort keeps the input order of lines with equal keys (-s).
+	SortStableSort sortStableSortFlag = true
+	// SortNoStableSort is the default: compare whole lines if keys are equal.
 	SortNoStableSort sortStableSortFlag = false
 )
 
-type flags struct {
-	delimiter                  []byte
-	field                      SortField
-	reverseEnabled             sortReverseFlag
-	numericEnabled             sortNumericFlag
-	uniqueEnabled              sortUniqueFlag
-	ignoreCaseEnabled          sortIgnoreCaseFlag
-	randomEnabled              sortRandomFlag
-	ignoreLeadingBlanksEnabled sortIgnoreLeadingBlanksFlag
-	versionSortEnabled         sortVersionSortFlag
-	humanNumericEnabled        sortHumanNumericFlag
-	monthSortEnabled           sortMonthSortFlag
-	stableSortEnabled          sortStableSortFlag
+// Settings is what the options of one [Sort] call select.
+type Settings struct {
+	shuffle      shuffle
+	delimiter    SortDelimiter
+	field        SortField
+	fieldEnd     SortFieldEnd
+	order        sortOrder
+	isReverse    sortReverseFlag
+	isUnique     sortUniqueFlag
+	isIgnoreCase sortIgnoreCaseFlag
+	isTrimmed    sortIgnoreLeadingBlanksFlag
+	isStable     sortStableSortFlag
 }
 
-// sortOption is implemented by every recognized sort option value; apply folds
-// the option into a flags value and returns the updated copy.
-type sortOption interface {
-	apply(f flags) flags
-}
+// Configure sets the first field of the key.
+func (v SortField) Configure(s Settings) Settings { s.field = v; return s }
 
-// with folds one option value into f, returning the updated flags and whether
-// the value was a recognized sort option. Unrecognized values are left for
-// positional classification by the framework.
-func (f flags) with(o any) (flags, bool) {
-	opt, isOption := o.(sortOption)
-	if !isOption {
-		return f, false
-	}
-	return opt.apply(f), true
-}
+// Configure sets the last field of the key.
+func (v SortFieldEnd) Configure(s Settings) Settings { s.fieldEnd = v; return s }
 
-func (v SortField) apply(f flags) flags {
-	f.field = v
-	return f
-}
+// Configure sets the text between two fields.
+func (v SortDelimiter) Configure(s Settings) Settings { s.delimiter = v; return s }
 
-func (v SortDelimiter) apply(f flags) flags {
-	f.delimiter = []byte(v)
-	return f
-}
+// Configure selects how keys are compared.
+func (v sortOrder) Configure(s Settings) Settings { s.order = v; return s }
 
-func (v sortReverseFlag) apply(f flags) flags {
-	f.reverseEnabled = v
-	return f
-}
+// Configure selects whether the order is reversed.
+func (v sortReverseFlag) Configure(s Settings) Settings { s.isReverse = v; return s }
 
-func (v sortNumericFlag) apply(f flags) flags {
-	f.numericEnabled = v
-	return f
-}
+// Configure selects whether lines with equal keys are dropped.
+func (v sortUniqueFlag) Configure(s Settings) Settings { s.isUnique = v; return s }
 
-func (v sortUniqueFlag) apply(f flags) flags {
-	f.uniqueEnabled = v
-	return f
-}
+// Configure selects how letters are compared.
+func (v sortIgnoreCaseFlag) Configure(s Settings) Settings { s.isIgnoreCase = v; return s }
 
-func (v sortIgnoreCaseFlag) apply(f flags) flags {
-	f.ignoreCaseEnabled = v
-	return f
-}
+// Configure selects whether blanks at the start of a key count.
+func (v sortIgnoreLeadingBlanksFlag) Configure(s Settings) Settings { s.isTrimmed = v; return s }
 
-func (v sortRandomFlag) apply(f flags) flags {
-	f.randomEnabled = v
-	return f
-}
-
-func (v sortIgnoreLeadingBlanksFlag) apply(f flags) flags {
-	f.ignoreLeadingBlanksEnabled = v
-	return f
-}
-
-func (v sortVersionSortFlag) apply(f flags) flags {
-	f.versionSortEnabled = v
-	return f
-}
-
-func (v sortHumanNumericFlag) apply(f flags) flags {
-	f.humanNumericEnabled = v
-	return f
-}
-
-func (v sortMonthSortFlag) apply(f flags) flags {
-	f.monthSortEnabled = v
-	return f
-}
-
-func (v sortStableSortFlag) apply(f flags) flags {
-	f.stableSortEnabled = v
-	return f
-}
+// Configure selects the order of lines with equal keys.
+func (v sortStableSortFlag) Configure(s Settings) Settings { s.isStable = v; return s }
